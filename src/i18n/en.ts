@@ -1,5 +1,5 @@
 const en = {
-  'app.name': 'Desktop App',
+  'app.name': 'CareClinic',
   'nav.dashboard': 'Dashboard', 'nav.items': 'Items', 'nav.users': 'Users', 'nav.settings': 'Settings',
   'common.search': 'Search...', 'common.save': 'Save', 'common.cancel': 'Cancel', 'common.delete': 'Delete',
   'common.edit': 'Edit', 'common.add': 'Add', 'common.actions': 'Actions', 'common.status': 'Status',

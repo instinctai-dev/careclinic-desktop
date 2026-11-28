@@ -124,9 +124,10 @@ export const entities: Record<string, EntityDef> = {
   },
   medicines: {
     table: 'medicines',
+    view: 'v_medicines',
     columns: ['name', 'generic_name', 'form', 'strength', 'category', 'stock', 'min_stock', 'price', 'expiry_date'],
     searchable: ['name', 'generic_name', 'category'],
-    sortable: ['name', 'form', 'category', 'stock', 'price', 'expiry_date', 'min_stock'],
+    sortable: ['name', 'form', 'category', 'stock', 'price', 'expiry_date', 'min_stock', 'is_low'],
     access: { read: all, write: staff, delete: staff },
     validate(d: Data, mode) {
       if (mode === 'create' || 'name' in d) need(d.name, 'اسم الدواء');

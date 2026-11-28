@@ -4,13 +4,14 @@ import ar from './ar';
 
 export type Lang = 'en' | 'ar';
 const dicts: Record<Lang, Record<Key, string>> = { en, ar };
-export const languages: { code: Lang; label: string }[] = [{ code: 'en', label: 'English' }, { code: 'ar', label: 'العربية' }];
+/** CareClinic is an Arabic-only product; the English dictionary stays for shared UI strings. */
+export const languages: { code: Lang; label: string }[] = [{ code: 'ar', label: 'العربية' }];
 
 interface I18n { lang: Lang; dir: 'ltr' | 'rtl'; locale: string; setLang: (l: Lang) => void; t: (k: Key, vars?: Record<string, string | number>) => string }
 const Ctx = createContext<I18n>(null as never);
 
 export function I18nProvider({ children }: { children: ReactNode }) {
-  const [lang, setLangState] = useState<Lang>(() => (localStorage.getItem('lang') === 'ar' ? 'ar' : 'en'));
+  const [lang, setLangState] = useState<Lang>('ar');
   const dir: 'ltr' | 'rtl' = lang === 'ar' ? 'rtl' : 'ltr';
   useEffect(() => {
     document.documentElement.lang = lang;

@@ -1,7 +1,7 @@
 {
-  "name": "desktop-app-template",
-  "productName": "Desktop App Template",
-  "version": "0.1.0",
+  "name": "careclinic",
+  "productName": "CareClinic",
+  "version": "1.0.0",
   "description": "Offline-first desktop app template: Electron + React + Vite + TypeScript + SQLite",
   "main": "dist-electron/electron/main.js",
   "author": "instinctai-dev",
@@ -47,8 +47,8 @@
     "wait-on": "^8.0.1"
   },
   "build": {
-    "appId": "dev.instinctai.desktopapp",
-    "productName": "Desktop App Template",
+    "appId": "dev.instinctai.careclinic",
+    "productName": "CareClinic",
     "directories": {
       "output": "release",
       "buildResources": "build"

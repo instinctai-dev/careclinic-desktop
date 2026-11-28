@@ -1,7 +1,7 @@
 import type { Key } from './en';
 
 const ar: Record<Key, string> = {
-  'app.name': 'تطبيق سطح المكتب',
+  'app.name': 'CareClinic',
   'nav.dashboard': 'لوحة التحكم', 'nav.items': 'العناصر', 'nav.users': 'المستخدمون', 'nav.settings': 'الإعدادات',
   'common.search': 'بحث...', 'common.save': 'حفظ', 'common.cancel': 'إلغاء', 'common.delete': 'حذف',
   'common.edit': 'تعديل', 'common.add': 'إضافة', 'common.actions': 'إجراءات', 'common.status': 'الحالة',
@@ -25,8 +25,8 @@ const ar: Record<Key, string> = {
   'items.stock': 'المخزون', 'items.notes': 'ملاحظات', 'items.new': 'عنصر جديد', 'items.editTitle': 'تعديل العنصر',
   'items.print': 'طباعة إيصال',
   'users.title': 'المستخدمون', 'users.username': 'اسم المستخدم', 'users.name': 'الاسم الكامل', 'users.role': 'الدور',
-  'users.new': 'مستخدم جديد', 'users.resetPw': 'إعادة تعيين كلمة المرور (اختياري)', 'role.admin': 'مدير النظام',
-  'role.manager': 'مدير', 'role.user': 'مستخدم',
+  'users.new': 'مستخدم جديد', 'users.resetPw': 'إعادة تعيين كلمة المرور (اختياري)', 'role.admin': 'مدير العيادة',
+  'role.manager': 'سكرتارية', 'role.user': 'موظف',
   'settings.title': 'الإعدادات', 'settings.language': 'اللغة', 'settings.theme': 'المظهر',
   'settings.light': 'فاتح', 'settings.dark': 'داكن', 'settings.system': 'النظام',
   'settings.company': 'الشركة / ترويسة الإيصال', 'settings.companyName': 'اسم الشركة',

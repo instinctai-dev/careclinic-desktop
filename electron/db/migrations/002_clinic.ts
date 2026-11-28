@@ -129,6 +129,8 @@ export const m002: Migration = {
       CREATE VIEW v_lab AS
         SELECT l.*, p.name AS patient_name, d.name AS doctor_name
         FROM lab_tests l JOIN patients p ON p.id = l.patient_id LEFT JOIN doctors d ON d.id = l.doctor_id;
+      CREATE VIEW v_medicines AS
+        SELECT m.*, CASE WHEN m.stock <= m.min_stock THEN 1 ELSE 0 END AS is_low FROM medicines m;
       CREATE VIEW v_notes AS
         SELECT n.*, p.name AS patient_name FROM notes n LEFT JOIN patients p ON p.id = n.patient_id;
     `);

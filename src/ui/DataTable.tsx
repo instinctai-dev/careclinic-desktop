@@ -16,14 +16,17 @@ interface Props<T> {
   /** Called with the current query so Export can reuse the same search/sort/filter. */
   onQueryChange?: (q: ListQuery) => void;
   toolbar?: ReactNode;
+  /** Default sort column/direction (otherwise newest first by id). */
+  initialSort?: string;
+  initialDir?: 'asc' | 'desc';
 }
 
 /** Server-side search, sort and pagination over any `fetch(query)` function. */
-export function DataTable<T extends { id: number }>({ columns, fetch, reloadKey = 0, initialSearch = '', filters, rowActions, pageSizes = [10, 25, 50], onQueryChange, toolbar }: Props<T>) {
+export function DataTable<T extends { id: number }>({ columns, fetch, reloadKey = 0, initialSearch = '', filters, rowActions, pageSizes = [10, 25, 50], onQueryChange, toolbar, initialSort = 'id', initialDir = 'desc' }: Props<T>) {
   const { t } = useI18n();
   const [search, setSearch] = useState(initialSearch);
-  const [sort, setSort] = useState<string>('id');
-  const [dir, setDir] = useState<'asc' | 'desc'>('desc');
+  const [sort, setSort] = useState<string>(initialSort);
+  const [dir, setDir] = useState<'asc' | 'desc'>(initialDir);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(pageSizes[0]);
   const [res, setRes] = useState<ListResult<T> | null>(null);
