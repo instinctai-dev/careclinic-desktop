@@ -9,9 +9,19 @@ import { htmlToPdf, printHtml } from './print';
 import { receiptHtml } from './receipt';
 import { ROLES, type IpcResult, type ListQuery, type ReceiptData, type Role, type SessionUser } from '../shared/types';
 import type { TableData } from './files';
+import { calendarMonth, chart, clearClinicData, dashboard, globalSearch, isoDate, loadDemoData, notifications, patientFile, report } from './clinic';
 
 /** One session per app window process (single-user desktop). Lives only in memory. */
 let session: SessionUser | null = null;
+
+/** Turns SQLite constraint errors into readable Arabic messages. */
+function friendly(err: unknown): string {
+  const m = err instanceof Error ? err.message : String(err);
+  if (m.includes('FOREIGN KEY')) return 'لا يمكن تنفيذ العملية لوجود بيانات مرتبطة (مثل مواعيد للطبيب).';
+  if (m.includes('CHECK constraint')) return 'قيمة غير مسموحة في أحد الحقول.';
+  if (m.includes('UNIQUE')) return 'القيمة مكررة.';
+  return m;
+}
 
 class IpcError extends Error { constructor(msg: string, public code = 'ERROR') { super(msg); } }
 
@@ -21,12 +31,12 @@ function handle<A, R>(channel: string, fn: (arg: A, e: IpcMainInvokeEvent) => R 
       // Only accept calls from our own windows.
       if (!BrowserWindow.fromWebContents(e.sender)) throw new IpcError('Untrusted sender', 'FORBIDDEN');
       if (opts.auth !== false) {
-        if (!session) throw new IpcError('Not signed in', 'UNAUTHENTICATED');
-        if (opts.roles && !opts.roles.includes(session.role)) throw new IpcError('Not allowed', 'FORBIDDEN');
+        if (!session) throw new IpcError('يجب تسجيل الدخول', 'UNAUTHENTICATED');
+        if (opts.roles && !opts.roles.includes(session.role)) throw new IpcError('غير مسموح', 'FORBIDDEN');
       }
       return { ok: true, data: await fn(arg, e) };
     } catch (err) {
-      return { ok: false, error: err instanceof Error ? err.message : String(err), code: err instanceof IpcError ? err.code : 'ERROR' };
+      return { ok: false, error: friendly(err), code: err instanceof IpcError ? err.code : 'ERROR' };
     }
   });
 }
@@ -34,7 +44,7 @@ function handle<A, R>(channel: string, fn: (arg: A, e: IpcMainInvokeEvent) => R 
 function repoFor(name: unknown, action: 'read' | 'write' | 'delete') {
   const def = typeof name === 'string' ? entities[name] : undefined;
   if (!def) throw new IpcError('Unknown entity', 'NOT_FOUND');
-  if (!session || !def.access[action].includes(session.role)) throw new IpcError('Not allowed', 'FORBIDDEN');
+  if (!session || !def.access[action].includes(session.role)) throw new IpcError('غير مسموح', 'FORBIDDEN');
   return new Repository(getDb(), def);
 }
 
@@ -59,14 +69,14 @@ export function registerIpc(): void {
   handle<void, unknown[]>('users:list', () =>
     getDb().prepare('SELECT id, username, name, role, active, created_at FROM users ORDER BY id').all(), admin);
   handle<{ username: string; name: string; role: Role; password: string }, boolean>('users:create', (a) => {
-    if (!a.username?.trim() || !a.name?.trim()) throw new Error('Username and name are required');
+    if (!a.username?.trim() || !a.name?.trim()) throw new Error('اسم المستخدم والاسم الكامل مطلوبان');
     if (!ROLES.includes(a.role)) throw new Error('Invalid role');
-    if (!a.password || a.password.length < 6) throw new Error('Password must be at least 6 characters');
+    if (!a.password || a.password.length < 6) throw new Error('كلمة المرور يجب ألا تقل عن 6 أحرف');
     const { hash, salt } = hashPassword(a.password);
     try {
       getDb().prepare('INSERT INTO users (username, name, role, password_hash, salt) VALUES (?,?,?,?,?)').run(a.username.trim(), a.name.trim(), a.role, hash, salt);
     } catch (e) {
-      if (String(e).includes('UNIQUE')) throw new Error('Username already exists');
+      if (String(e).includes('UNIQUE')) throw new Error('اسم المستخدم موجود بالفعل');
       throw e;
     }
     return true;
@@ -79,7 +89,7 @@ export function registerIpc(): void {
     if (a.role) { if (!ROLES.includes(a.role)) throw new Error('Invalid role'); db.prepare('UPDATE users SET role=? WHERE id=?').run(a.role, a.id); }
     if (typeof a.active === 'boolean') db.prepare('UPDATE users SET active=? WHERE id=?').run(a.active ? 1 : 0, a.id);
     if (a.password) {
-      if (a.password.length < 6) throw new Error('Password must be at least 6 characters');
+      if (a.password.length < 6) throw new Error('كلمة المرور يجب ألا تقل عن 6 أحرف');
       const { hash, salt } = hashPassword(a.password);
       db.prepare('UPDATE users SET password_hash=?, salt=?, must_change_password=1 WHERE id=?').run(hash, salt, a.id);
     }
@@ -112,6 +122,18 @@ export function registerIpc(): void {
     })();
     return { file: picked.file, imported: picked.rows.length };
   });
+
+  // ---- clinic queries ----
+  const today = () => isoDate(new Date());
+  handle<void, ReturnType<typeof dashboard>>('clinic:dashboard', () => dashboard(getDb(), today()));
+  handle<{ range: 'week' | 'month' | 'year' }, ReturnType<typeof chart>>('clinic:chart', (a) => chart(getDb(), ['week', 'month', 'year'].includes(a?.range) ? a.range : 'week', today()));
+  handle<{ month: string }, Record<string, number>>('clinic:calendar', (a) => calendarMonth(getDb(), String(a?.month)));
+  handle<{ id: number }, ReturnType<typeof patientFile>>('clinic:patientFile', (a) => { if (!isId(a?.id)) throw new Error('Bad id'); return patientFile(getDb(), a.id); });
+  handle<{ from: string; to: string }, ReturnType<typeof report>>('clinic:report', (a) => report(getDb(), String(a?.from), String(a?.to)));
+  handle<{ q: string }, ReturnType<typeof globalSearch>>('clinic:search', (a) => globalSearch(getDb(), a?.q));
+  handle<void, ReturnType<typeof notifications>>('clinic:notifications', () => notifications(getDb(), today()));
+  handle<void, boolean>('clinic:clearData', () => { clearClinicData(getDb()); return true; }, admin);
+  handle<void, boolean>('clinic:loadDemo', () => { loadDemoData(getDb()); return true; }, admin);
 
   // ---- settings ----
   handle<void, Record<string, string>>('settings:get', () =>

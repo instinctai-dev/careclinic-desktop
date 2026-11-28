@@ -21,7 +21,7 @@ export function seedAdmin(db: Database.Database): void {
   if (n > 0) return;
   const { hash, salt } = hashPassword('admin123');
   db.prepare(`INSERT INTO users (username, name, role, password_hash, salt, must_change_password)
-              VALUES ('admin', 'Administrator', 'admin', ?, ?, 1)`).run(hash, salt);
+              VALUES ('admin', 'د. أحمد مصطفى', 'admin', ?, ?, 1)`).run(hash, salt);
 }
 
 interface UserRow {
@@ -39,12 +39,12 @@ const attempts = new Map<string, { n: number; until: number }>();
 export function login(db: Database.Database, username: string, password: string): SessionUser {
   const key = String(username).toLowerCase();
   const a = attempts.get(key);
-  if (a && a.until > Date.now()) throw new Error('Too many attempts. Try again in a minute.');
+  if (a && a.until > Date.now()) throw new Error('محاولات كثيرة. حاول مرة أخرى بعد دقيقة.');
   const u = db.prepare('SELECT * FROM users WHERE username = ?').get(username) as UserRow | undefined;
   if (!u || !u.active || !verify(String(password), u.password_hash, u.salt)) {
     const n = (a?.n ?? 0) + 1;
     attempts.set(key, { n, until: n >= 5 ? Date.now() + 60_000 : 0 });
-    throw new Error('Invalid username or password');
+    throw new Error('اسم المستخدم أو كلمة المرور غير صحيحة');
   }
   attempts.delete(key);
   return toSession(u);
@@ -56,9 +56,9 @@ export function refreshSession(db: Database.Database, id: number): SessionUser |
 }
 
 export function changePassword(db: Database.Database, id: number, oldPw: string, newPw: string): void {
-  if (typeof newPw !== 'string' || newPw.length < 6) throw new Error('Password must be at least 6 characters');
+  if (typeof newPw !== 'string' || newPw.length < 6) throw new Error('كلمة المرور يجب ألا تقل عن 6 أحرف');
   const u = db.prepare('SELECT * FROM users WHERE id = ?').get(id) as UserRow | undefined;
-  if (!u || !verify(String(oldPw), u.password_hash, u.salt)) throw new Error('Current password is incorrect');
+  if (!u || !verify(String(oldPw), u.password_hash, u.salt)) throw new Error('كلمة المرور الحالية غير صحيحة');
   const { hash, salt } = hashPassword(newPw);
   db.prepare("UPDATE users SET password_hash=?, salt=?, must_change_password=0, updated_at=datetime('now') WHERE id=?").run(hash, salt, id);
 }

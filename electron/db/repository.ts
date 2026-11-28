@@ -11,10 +11,12 @@ export interface RepoConfig {
   sortable?: string[];
   /** Columns never returned to the renderer. */
   hidden?: string[];
+  /** Optional read-only view/table used for SELECTs (e.g. a join that adds names). Writes go to `table`. */
+  view?: string;
   /** Set updated_at on update (default true). */
   timestamps?: boolean;
   /** Per-column validation. Throw an Error with a readable message to reject. */
-  validate?: (data: Record<string, unknown>, mode: 'create' | 'update') => void;
+  validate?: (data: Record<string, unknown>, mode: 'create' | 'update', ctx: { db: Database.Database; id?: number }) => void;
 }
 
 const ident = /^[A-Za-z_][A-Za-z0-9_]*$/;
@@ -22,7 +24,7 @@ const ident = /^[A-Za-z_][A-Za-z0-9_]*$/;
 /** Generic CRUD helper. All identifiers come from the config (never from user input), values are bound. */
 export class Repository<T extends Record<string, unknown> = Record<string, unknown>> {
   constructor(private db: Database.Database, private cfg: RepoConfig) {
-    for (const n of [cfg.table, ...cfg.columns, ...(cfg.searchable ?? []), ...(cfg.sortable ?? [])]) {
+    for (const n of [cfg.table, ...(cfg.view ? [cfg.view] : []), ...cfg.columns, ...(cfg.searchable ?? []), ...(cfg.sortable ?? [])]) {
       if (!ident.test(n)) throw new Error(`Invalid identifier in repository config: ${n}`);
     }
   }
@@ -51,7 +53,15 @@ export class Repository<T extends Record<string, unknown> = Record<string, unkno
     }
     const filterable = new Set([...this.cfg.columns, ...(this.cfg.sortable ?? [])]);
     for (const [k, v] of Object.entries(q.filters ?? {})) {
-      if (!filterable.has(k) || v === '' || v === undefined) continue;
+      if (v === '' || v === undefined) continue;
+      // Range filters: "<column>__gte" / "<column>__lte" (inclusive).
+      const range = /^(.+)__(gte|lte)$/.exec(k);
+      if (range) {
+        if (!filterable.has(range[1]) || !ident.test(range[1]) || v === null) continue;
+        where.push(`${range[1]} ${range[2] === 'gte' ? '>=' : '<='} ?`); params.push(v);
+        continue;
+      }
+      if (!filterable.has(k)) continue;
       if (v === null) where.push(`${k} IS NULL`);
       else { where.push(`${k} = ?`); params.push(v); }
     }
@@ -59,19 +69,20 @@ export class Repository<T extends Record<string, unknown> = Record<string, unkno
     const sort = q.sort && sortable.has(q.sort) ? q.sort : 'id';
     const dir = q.dir === 'asc' ? 'ASC' : 'DESC';
     const w = where.length ? ' WHERE ' + where.join(' AND ') : '';
-    const total = (this.db.prepare(`SELECT COUNT(*) AS n FROM ${this.cfg.table}${w}`).get(...params) as { n: number }).n;
+    const src = this.cfg.view ?? this.cfg.table;
+    const total = (this.db.prepare(`SELECT COUNT(*) AS n FROM ${src}${w}`).get(...params) as { n: number }).n;
     const rows = this.db
-      .prepare(`SELECT * FROM ${this.cfg.table}${w} ORDER BY ${sort} ${dir} LIMIT ? OFFSET ?`)
+      .prepare(`SELECT * FROM ${src}${w} ORDER BY ${sort} ${dir} LIMIT ? OFFSET ?`)
       .all(...params, pageSize, (page - 1) * pageSize) as Record<string, unknown>[];
     return { rows: rows.map((r) => this.strip(r) as T), total, page, pageSize };
   }
 
   get(id: number): T | undefined {
-    return this.strip(this.db.prepare(`SELECT * FROM ${this.cfg.table} WHERE id = ?`).get(id) as Record<string, unknown> | undefined);
+    return this.strip(this.db.prepare(`SELECT * FROM ${this.cfg.view ?? this.cfg.table} WHERE id = ?`).get(id) as Record<string, unknown> | undefined);
   }
 
   create(data: Record<string, unknown>): T {
-    this.cfg.validate?.(data, 'create');
+    this.cfg.validate?.(data, 'create', { db: this.db });
     const d = this.pick(data);
     const keys = Object.keys(d);
     const info = keys.length
@@ -81,7 +92,7 @@ export class Repository<T extends Record<string, unknown> = Record<string, unkno
   }
 
   update(id: number, data: Record<string, unknown>): T | undefined {
-    this.cfg.validate?.(data, 'update');
+    this.cfg.validate?.(data, 'update', { db: this.db, id });
     const d = this.pick(data);
     const keys = Object.keys(d);
     if (keys.length) {

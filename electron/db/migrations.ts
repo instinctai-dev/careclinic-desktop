@@ -1,6 +1,6 @@
 import type Database from 'better-sqlite3';
 import { m001 } from './migrations/001_init';
-import { m002 } from './migrations/002_example';
+import { m002 } from './migrations/002_clinic';
 
 export interface Migration {
   id: number;

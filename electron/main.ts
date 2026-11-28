@@ -3,6 +3,7 @@ import path from 'node:path';
 import { openDb, closeDb } from './db';
 import { seedAdmin } from './auth';
 import { registerIpc } from './ipc';
+import { initFirstRun } from './clinic';
 
 const DEV_URL = process.env.VITE_DEV_SERVER_URL;
 
@@ -28,7 +29,9 @@ if (!lock) app.quit();
 else {
   app.whenReady().then(() => {
     electronSession.defaultSession.setPermissionRequestHandler((_w, _p, cb) => cb(false));
-    seedAdmin(openDb());
+    const db = openDb();
+    seedAdmin(db);
+    initFirstRun(db);
     registerIpc();
     createWindow();
     app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
